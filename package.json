@@ -1,0 +1,15 @@
+{
+  "name": "motor-notas",
+  "version": "0.1.0",
+  "description": "Motor de detección de notas musicales en tiempo real (YIN), sin dependencias. Corre en navegador y Node.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "bin": { "detectar-notas": "bin/detect-notes.js" },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "demo": "node web/serve.js",
+    "detectar": "node bin/detect-notes.js"
+  },
+  "license": "MIT"
+}
