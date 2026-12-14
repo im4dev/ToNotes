@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Detecta las notas de un archivo de audio (cualquier formato que lea ffmpeg).
-// Uso: node bin/detect-notes.js archivo.mp3 [--instrumento guitarra] [--a4 442] [--bemoles] [--json]
+// Uso: npx tonotes archivo.mp3 [--instrumento guitarra] [--a4 442] [--bemoles] [--json]
 
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -21,7 +21,7 @@ const { values, positionals } = parseArgs({
 });
 
 if (values.help || positionals.length !== 1) {
-  console.log(`Uso: detectar-notas <archivo> [opciones]
+  console.log(`Uso: tonotes <archivo> [opciones]
 
   -i, --instrumento <n>  ${Object.keys(INSTRUMENT_PRESETS).join(' | ')} (default: general)
       --min <Hz>         frecuencia mínima (sobrescribe el preset)

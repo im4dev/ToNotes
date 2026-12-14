@@ -4,14 +4,6 @@
 
 import { fft, ifft, nextPow2 } from './fft.js';
 
-/**
- * @param {object} opts
- * @param {number} opts.sampleRate
- * @param {number} opts.frameSize  muestras por análisis (≥ 2 * sampleRate / minFreq)
- * @param {number} [opts.minFreq=40]
- * @param {number} [opts.maxFreq=4200]
- * @param {number} [opts.threshold=0.15]  umbral absoluto de YIN (más bajo = más estricto)
- */
 /** Desplazamiento sub-muestra del mínimo de una parábola por 3 puntos, acotado a ±1. */
 function parabolicOffset(s0, s1, s2) {
   const denom = s0 - 2 * s1 + s2;
@@ -27,6 +19,14 @@ function valleyDepth(arr, t) {
   return Math.max(0, s1 - ((s0 - s2) ** 2) / (8 * denom));
 }
 
+/**
+ * @param {object} opts
+ * @param {number} opts.sampleRate
+ * @param {number} opts.frameSize  muestras por análisis (≥ 2 * sampleRate / minFreq)
+ * @param {number} [opts.minFreq=40]
+ * @param {number} [opts.maxFreq=4200]
+ * @param {number} [opts.threshold=0.15]  umbral absoluto de YIN (más bajo = más estricto)
+ */
 export function createPitchDetector({ sampleRate, frameSize, minFreq = 40, maxFreq = 4200, threshold = 0.15 }) {
   // Margen de una muestra bajo el período mínimo para no cortar el mínimo de las notas más agudas.
   const tauMin = Math.max(2, Math.floor(sampleRate / maxFreq) - 1);

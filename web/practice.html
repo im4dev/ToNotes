@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToNotes · Practicar</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♪</text></svg>">
+  <style>
+    .info { margin: .25rem 0 0; color: var(--muted); font-size: .85rem; width: 100%; }
+
+    /* Indicaciones al alumno */
+    .banner { display: grid; gap: .35rem; padding: 1.1rem 1.25rem; border-left: 4px solid var(--line); }
+    .banner strong { font-size: clamp(1.15rem, 3.5vw, 1.5rem); line-height: 1.25; }
+    .banner span { color: var(--muted); font-size: .95rem; min-height: 1.3em; }
+    .banner[data-tone=ok] { border-left-color: var(--ok); }
+    .banner[data-tone=bad] { border-left-color: var(--bad); }
+    .banner[data-tone=wait] { border-left-color: var(--warn); }
+    .banner[data-tone=bad] strong { color: var(--bad); }
+
+    .stats { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-variant-numeric: tabular-nums; }
+    .stats div { display: grid; }
+    .stats b { font-size: 1.5rem; }
+    .stats small { color: var(--muted); font-size: .75rem; }
+    .stats .heard { margin-inline-start: auto; text-align: end; }
+
+    /* Partitura por compases */
+    .score { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .measure { position: relative; display: flex; gap: .25rem; padding: 1.05rem .45rem .45rem; border: 1px solid var(--line); border-radius: 10px; min-width: 7rem; flex: 1 1 auto; }
+    .measure > small { position: absolute; top: .2rem; left: .5rem; font-size: .65rem; color: var(--muted); }
+    .measure.rewind { border-color: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 35%, transparent); }
+    .chip { flex: var(--beats) 1 0; min-width: 2.1rem; display: grid; place-items: center; padding: .4rem .15rem; border-radius: 8px; font-weight: 600; font-size: .92rem;
+      background: color-mix(in srgb, var(--muted) 10%, transparent); color: var(--muted); transition: background .15s, color .15s; position: relative; }
+    .chip sub { font-size: .65em; font-weight: 500; }
+    .chip.rest { background: none; color: color-mix(in srgb, var(--muted) 60%, transparent); font-weight: 400; }
+    .chip.current { color: var(--text); background: color-mix(in srgb, var(--accent) 18%, transparent); outline: 2px solid var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+    .chip.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+    .chip.error { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+    .chip.skipped { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+    .chip[data-errors]::after { content: attr(data-errors); position: absolute; top: -.45rem; right: -.35rem; font-size: .65rem; min-width: 1.05rem; height: 1.05rem;
+      display: grid; place-items: center; border-radius: 999px; background: var(--bad); color: light-dark(#fff, #1b1c1d); }
+    @keyframes pulse { 50% { outline-color: transparent; } }
+
+    .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .9rem 0 0; color: var(--muted); font-size: .78rem; }
+    .legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -.1rem; margin-inline-end: .3rem; }
+
+    /* Resumen */
+    .summary h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+    .summary .big { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+    .summary ul { margin: .75rem 0; padding-left: 1.1rem; color: var(--muted); }
+    .summary .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+    .summary .row button { margin: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>♪ ToNotes</h1>
+    <p>Toca la partitura: ToNotes sigue cada nota y te dice dónde fallas.</p>
+    <nav aria-label="Secciones"><a href="./">Detector</a><a href="practice.html" aria-current="page">Practicar</a></nav>
+  </header>
+
+  <main>
+    <section class="card controls" aria-label="Configuración">
+      <label>Pieza
+        <select id="piece"></select>
+      </label>
+      <label>Modo
+        <select id="mode">
+          <option value="corrida">Corrida: sigue y cuenta errores</option>
+          <option value="practica">Práctica: se detiene y repite</option>
+        </select>
+      </label>
+      <label>Instrumento
+        <select id="instrument"></select>
+      </label>
+      <label>Notación
+        <select id="notation">
+          <option value="solfege">Do Re Mi</option>
+          <option value="letter">C D E</option>
+        </select>
+      </label>
+      <button id="toggle" type="button" aria-pressed="false">Empezar</button>
+      <p id="info" class="info"></p>
+    </section>
+
+    <section id="banner" class="card banner" data-tone="info" aria-live="polite">
+      <strong id="message">Elige una pieza y pulsa «Empezar».</strong>
+      <span id="detail">En modo práctica, si fallas, vuelves al inicio del compás que está unos 2 segundos antes.</span>
+    </section>
+
+    <section class="card stats" aria-label="Progreso">
+      <div><b id="okCount">0</b><small>bien a la primera</small></div>
+      <div><b id="errCount">0</b><small>errores</small></div>
+      <div><b id="progress">0 / 0</b><small>notas</small></div>
+      <div class="heard"><b id="heard">—</b><small>lo que escucho</small></div>
+    </section>
+
+    <section class="card" aria-label="Partitura">
+      <div id="score" class="score"></div>
+      <p class="legend">
+        <span><i style="background: color-mix(in srgb, var(--accent) 35%, transparent)"></i>siguiente</span>
+        <span><i style="background: color-mix(in srgb, var(--ok) 45%, transparent)"></i>bien</span>
+        <span><i style="background: color-mix(in srgb, var(--bad) 45%, transparent)"></i>equivocada</span>
+        <span><i style="background: color-mix(in srgb, var(--warn) 45%, transparent)"></i>saltada</span>
+      </p>
+    </section>
+
+    <section id="summary" class="card summary" hidden aria-live="polite"></section>
+    <p id="status" role="status"></p>
+  </main>
+
+  <footer>
+    Las piezas del Suzuki libro 1 son transcripciones de melodías tradicionales de dominio público.
+    Se sigue tu ritmo; por ahora se evalúa la nota, no el tiempo.
+  </footer>
+
+  <script type="module" src="practice.js"></script>
+</body>
+</html>

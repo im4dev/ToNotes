@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToNotes · Detector</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♪</text></svg>">
+  <style>
+    .tuner { display: grid; justify-items: center; gap: .9rem; padding-block: 2rem 1.5rem; text-align: center; }
+    .note { font-size: clamp(4.5rem, 18vw, 8.5rem); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; transition: opacity .25s; }
+    .note sub { font-size: .32em; font-weight: 600; color: var(--muted); vertical-align: baseline; margin-inline-start: .08em; }
+    .note.idle { opacity: .25; }
+    .alt { color: var(--muted); font-size: 1rem; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+
+    .meter { position: relative; width: min(100%, 26rem); height: 2.25rem; }
+    .meter .scale { position: absolute; inset: 50% 0 auto; height: 2px; background: var(--line); }
+    .meter .zone { position: absolute; top: 25%; bottom: 25%; left: 40%; width: 20%; border-radius: 6px; background: color-mix(in srgb, var(--ok) 18%, transparent); }
+    .meter .tick { position: absolute; top: 15%; bottom: 15%; width: 2px; background: var(--muted); left: calc(50% - 1px); }
+    .meter .needle { --cents: 0; --c: var(--muted); position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--c); left: calc(50% + var(--cents) * 1% - 2px); transition: left .08s linear, background .15s; }
+    .meter .labels { position: absolute; inset: 100% 0 auto; display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); padding-top: .2rem; }
+    .cents { font-size: .95rem; font-variant-numeric: tabular-nums; min-height: 1.4em; margin-top: .9rem; }
+
+    .level { width: min(100%, 26rem); height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+    .level span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .08s linear; }
+
+    .history h2 { margin: 0 0 .75rem; font-size: .9rem; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    .history .actions { display: flex; gap: .5rem; }
+    .history ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.6rem; }
+    .history li { border: 1px solid var(--line); border-radius: 10px; padding: .35rem .6rem; display: grid; line-height: 1.2; }
+    .history li:first-child:not(.empty) { animation: pop .2s ease-out; }
+    .history li.live { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    .history li.live small { color: var(--accent); }
+    .history li b { font-size: 1.05rem; }
+    .history li small { color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+    .history .empty { color: var(--muted); font-size: .9rem; }
+
+    .history .more { color: var(--muted); font-size: .8rem; margin: .6rem 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>♪ ToNotes</h1>
+    <p>Detección de notas en tiempo real, en tu navegador. El audio nunca sale de tu equipo.</p>
+    <nav aria-label="Secciones"><a href="./" aria-current="page">Detector</a><a href="practice.html">Practicar</a></nav>
+  </header>
+
+  <main>
+    <section class="card controls" aria-label="Configuración">
+      <label>Instrumento
+        <select id="instrument"></select>
+      </label>
+      <label>Afinación (La4, Hz)
+        <input id="a4" type="number" min="400" max="480" step="0.5" value="440">
+      </label>
+      <label>Notación
+        <select id="notation">
+          <option value="solfege">Do Re Mi</option>
+          <option value="letter">C D E</option>
+        </select>
+      </label>
+      <label>Alteraciones
+        <select id="accidentals">
+          <option value="sharps">Sostenidos ♯</option>
+          <option value="flats">Bemoles ♭</option>
+        </select>
+      </label>
+      <button id="toggle" type="button" aria-pressed="false">Escuchar</button>
+    </section>
+
+    <section class="card tuner" aria-label="Nota actual">
+      <div id="note" class="note idle">—</div>
+      <div id="alt" class="alt">Pulsa «Escuchar» y toca una nota</div>
+      <div class="meter" aria-hidden="true">
+        <div class="zone"></div><div class="scale"></div><div class="tick"></div>
+        <div id="needle" class="needle"></div>
+        <div class="labels"><span>−50</span><span>0</span><span>+50</span></div>
+      </div>
+      <div id="cents" class="cents"></div>
+      <div class="level" aria-hidden="true"><span id="level"></span></div>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section class="card history" aria-label="Notas detectadas">
+      <h2>
+        <span>Notas detectadas · <span id="count">0</span></span>
+        <span class="actions">
+          <button id="copy" type="button" class="small" disabled>Copiar orden</button>
+          <button id="clear" type="button" class="small ghost" disabled>Limpiar</button>
+          <button id="download" type="button" class="small ghost" disabled title="Lo que captó el micrófono en la última escucha, en WAV">Descargar audio</button>
+        </span>
+      </h2>
+      <ol id="history"><li class="empty">Aún no hay notas.</li></ol>
+      <p id="more" class="more" hidden></p>
+    </section>
+  </main>
+
+  <footer>
+    ToNotes · motor YIN sin dependencias · una nota a la vez (melodía).
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

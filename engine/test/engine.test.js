@@ -47,6 +47,29 @@ test('misma nota repetida 3 veces (re-ataque) se cuenta 3 veces', () => {
   assert.ok(notes.every((n) => n.label === 'G3'));
 });
 
+test('misma nota repetida rápido (cada 0.25 s) se cuenta cada vez', () => {
+  const f = midiToFreq(64);
+  const sig = concat(...[1, 2, 3, 4, 5].map((seed) => pluck(f, 0.25, SR, { seed })));
+  const notes = notesOf(run(sig));
+  assert.equal(notes.length, 5, notes.map((n) => `${n.label}@${n.start.toFixed(2)}`).join(' '));
+});
+
+test('crescendo sin caída previa NO es un re-ataque', () => {
+  const sig = tone(midiToFreq(62), 2, SR, TIMBRES.sierra, { amp: 0.6 });
+  for (let i = 0; i < sig.length; i++) sig[i] *= 0.05 + 0.95 * (i / sig.length) ** 2;
+  const notes = notesOf(run(envelope(sig, SR)));
+  assert.equal(notes.length, 1, notes.map((n) => `${n.label}@${n.start.toFixed(2)}`).join(' '));
+});
+
+test('vibrato con oscilación de volumen (±2.5 dB) sigue siendo una sola nota', () => {
+  for (const [midi, hz] of [[62, 5], [69, 6], [76, 7]]) {
+    const sig = tone(midiToFreq(midi), 2, SR, TIMBRES.sierra, { vibratoCents: 30, vibratoHz: hz });
+    for (let i = 0; i < sig.length; i++) sig[i] *= 10 ** ((2.5 * Math.sin((2 * Math.PI * hz * i) / SR)) / 20);
+    const notes = notesOf(run(envelope(sig, SR), { minFreq: 180, maxFreq: 3600 }));
+    assert.equal(notes.length, 1, `MIDI ${midi}: ${notes.map((n) => `${n.label}@${n.start.toFixed(2)}`).join(' ')}`);
+  }
+});
+
 test('vibrato de ±35 cents es una sola nota', () => {
   const sig = envelope(tone(midiToFreq(69), 1.5, SR, TIMBRES.voz, { vibratoCents: 35 }), SR);
   const notes = notesOf(run(sig));
