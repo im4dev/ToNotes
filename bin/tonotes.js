@@ -4,7 +4,7 @@
 
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { createNoteEngine, INSTRUMENT_PRESETS } from '../src/index.js';
+import { createNoteEngine, INSTRUMENT_PRESETS, loadTechniqueModel } from '../src/index.js';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -15,6 +15,7 @@ const { values, positionals } = parseArgs({
     a4: { type: 'string', default: '440' },
     bemoles: { type: 'boolean', default: false },
     silencio: { type: 'string', default: '-70' },
+    tecnicas: { type: 'string' },
     json: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h' },
   },
@@ -29,6 +30,7 @@ if (values.help || positionals.length !== 1) {
       --a4 <Hz>          afinación de referencia (default: 440)
       --bemoles          mostrar bemoles en vez de sostenidos
       --silencio <dB>    nivel bajo el cual se ignora el audio (default: -70)
+      --tecnicas <dir>   clasificar técnicas con el modelo ONNX en <dir>
       --json             salida JSON (una nota por línea)`);
   process.exit(values.help ? 0 : 1);
 }
@@ -57,6 +59,20 @@ ff.on('error', () => {
   process.exit(1);
 });
 
+const techniqueTask = values.tecnicas
+  ? (async () => {
+      const model = await loadTechniqueModel(values.tecnicas);
+      try {
+        return await model.classifyFile(positionals[0]);
+      } finally {
+        await model.close();
+      }
+    })().then(
+      (res) => ({ res, err: null }),
+      (err) => ({ res: null, err }),
+    )
+  : null;
+
 const fmt = (t) => t.toFixed(2).padStart(7);
 let count = 0;
 function print(events) {
@@ -83,8 +99,28 @@ ff.stdout.on('data', (chunk) => {
   Buffer.from(aligned.buffer).set(buf.subarray(0, usable));
   print(engine.push(aligned).events);
 });
-ff.on('close', (code) => {
+ff.on('close', async (code) => {
   print(engine.flush());
   if (code !== 0) process.exit(code);
   if (!values.json) console.log(`\n${count} notas detectadas`);
+  if (!techniqueTask) return;
+
+  const { res, err } = await techniqueTask;
+  if (err) {
+    console.error(`Error clasificando técnicas: ${err.message}`);
+    process.exit(1);
+  }
+  if (values.json) {
+    console.log(JSON.stringify({ type: 'techniques', ...res }));
+  } else {
+    const activeText = res.active.length
+      ? res.active.map((a) => `${a.technique} (${a.probability.toFixed(2)})`).join(', ')
+      : 'ninguna';
+    const probsText = Object.entries(res.probabilities)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cls, p]) => `${cls}: ${p.toFixed(2)}`)
+      .join(', ');
+    console.log(`Técnicas detectadas: ${activeText}`);
+    console.log(`Probabilidades: ${probsText}`);
+  }
 });

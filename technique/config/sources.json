@@ -31,7 +31,7 @@
         "https://philharmonia-assets.s3-eu-west-1.amazonaws.com/uploads/2020/02/12112005/Strings.zip"
       ],
       "access": "direct_http",
-      "notes": "Free to use in commercial works; raw samples must not be sold or redistributed as-is (or as a sampler instrument). Covers arco-normal, pizz-normal, spiccato, staccato, harmonics, etc."
+      "notes": "Free to use in commercial works; raw samples must not be sold or redistributed as-is (or as a sampler instrument)."
     },
     "tinysol": {
       "name": "TinySOL (IRCAM — Violin ordinario)",
@@ -42,39 +42,7 @@
         "https://huggingface.co/datasets/dronefreak/TinySOL"
       ],
       "access": "direct_http",
-      "notes": "CC BY 4.0 (commercial use permitted with attribution). Violin ordinario (detache) across pitches, dynamics, and strings; complements Iowa/Philharmonia/VSCO2."
-    },
-    "good_sounds": {
-      "name": "Good-sounds (MTG / UPF)",
-      "license": "cc_by_nc_4_0",
-      "commercial_ok": false,
-      "urls": [
-        "https://doi.org/10.5281/zenodo.820937"
-      ],
-      "access": "zenodo_direct",
-      "notes": "Zenodo lists CC BY-NC 4.0; secondary repo lists CC BY 4.0. Excluded from commercial builds unless authors confirm in writing."
-    },
-    "orchidea": {
-      "name": "OrchideaSOL (IRCAM)",
-      "license": "ircam_forum_nc",
-      "commercial_ok": false,
-      "urls": [
-        "https://doi.org/10.5281/zenodo.3686252",
-        "https://forum.ircam.fr/"
-      ],
-      "access": "registration_required",
-      "notes": "Audio requires IRCAM Forum registration and is non-commercial. Replaced in commercial builds by Philharmonia + VSCO2 CE + TinySOL."
-    },
-    "viotech120": {
-      "name": "VioTech120 (ISMIR 2026)",
-      "license": "unverified",
-      "commercial_ok": false,
-      "urls": [
-        "https://tklovln.github.io/VioTech/",
-        "https://github.com/tklovln/VioTech"
-      ],
-      "access": "manual_verification_required",
-      "notes": "Code is Apache 2.0, but audio provenance appears to be third-party concert recordings. Excluded from commercial builds."
+      "notes": "CC BY 4.0 (commercial use permitted with attribution). Violin ordinario (detache) across pitches, dynamics, and strings."
     }
   }
 }

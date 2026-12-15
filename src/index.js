@@ -10,6 +10,8 @@ import { nextPow2 } from './fft.js';
 export { createPitchDetector } from './pitch.js';
 export { createNoteTracker } from './tracker.js';
 export { freqToMidi, midiToFreq, noteFromMidi, describeFrequency } from './notes.js';
+export { extractAstFeatures, normalizeLoudness, trimSilence } from './ast-fbank.js';
+export { loadTechniqueModel } from './technique.js';
 
 /** Rangos típicos por instrumento (Hz). Un rango más estrecho = menos latencia y menos errores. */
 export const INSTRUMENT_PRESETS = {

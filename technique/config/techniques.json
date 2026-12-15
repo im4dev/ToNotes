@@ -50,42 +50,6 @@
     "tinysol": {
       "ord": ["detache"],
       "ordinario": ["detache"]
-    },
-    "good_sounds": {
-      "good-sound": ["detache"],
-      "bad-attack": ["detache"],
-      "bad-pitch": ["detache"],
-      "bad-stability": ["detache"],
-      "bad-richness": ["detache"],
-      "bad-dynamics": ["detache"],
-      "sul-tasto": ["detache"],
-      "sul-ponticello": ["detache"]
-    },
-    "orchidea": {
-      "ord": ["detache"],
-      "pizz_lv": ["pizzicato"],
-      "pizz_sec": ["pizzicato"],
-      "pizz_bartok": ["pizzicato"],
-      "art_harm": ["harmonics"],
-      "nat_harm": ["harmonics"],
-      "harm_fng": ["harmonics"],
-      "spicc": ["spiccato"],
-      "stacc": ["staccato"]
-    },
-    "viotech120": {
-      "tonal": {
-        "none": [],
-        "openstring": [],
-        "pizzicato": ["pizzicato"],
-        "harmonics": ["harmonics"]
-      },
-      "articulation": {
-        "none": [],
-        "release": [],
-        "spiccato": ["spiccato"],
-        "staccato": ["staccato"]
-      },
-      "legato_positive_values": ["1", "true", "sustained", "legato"]
     }
   }
 }

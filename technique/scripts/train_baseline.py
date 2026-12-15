@@ -223,12 +223,21 @@ def build_models(
         for p in encoder.parameters():
             p.requires_grad = False
         if unfreeze_last_n > 0:
-            layers = encoder.encoder.layer
+            layers = next(
+                m
+                for m in (
+                    getattr(getattr(encoder, "encoder", None), "layer", None),
+                    getattr(encoder, "layers", None),
+                    getattr(encoder, "layer", None),
+                )
+                if m is not None
+            )
             for layer in layers[-unfreeze_last_n:]:
-                for p in layer.parameters():
-                    p.requires_grad = True
-            for p in encoder.layernorm.parameters():
-                p.requires_grad = True
+                for param in layer.parameters():
+                    param.requires_grad = True
+            if hasattr(encoder, "layernorm"):
+                for param in encoder.layernorm.parameters():
+                    param.requires_grad = True
 
         hidden = encoder.config.hidden_size
 
@@ -243,7 +252,7 @@ def build_models(
                 )
 
             def forward(self, input_features):
-                out = self.encoder(input_features=input_features)
+                out = self.encoder(input_values=input_features)
                 return self.head(out.pooler_output)
 
         return ASTTechniqueClassifier(), extractor
@@ -421,10 +430,12 @@ def main() -> int:
                     y[class_to_idx[t]] = 1.0
             return feats, torch.from_numpy(y), idx
 
-    train_loader = DataLoader(ViolinTechniqueDataset(train_rows, train=True), batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(ViolinTechniqueDataset(val_rows, train=False), batch_size=args.batch_size, shuffle=False)
+    use_cuda = device.type == "cuda"
+    dl_kw = {"pin_memory": use_cuda}
+    train_loader = DataLoader(ViolinTechniqueDataset(train_rows, train=True), batch_size=args.batch_size, shuffle=True, **dl_kw)
+    val_loader = DataLoader(ViolinTechniqueDataset(val_rows, train=False), batch_size=args.batch_size, shuffle=False, **dl_kw)
     unseen_loader = (
-        DataLoader(ViolinTechniqueDataset(unseen_rows, train=False), batch_size=args.batch_size, shuffle=False)
+        DataLoader(ViolinTechniqueDataset(unseen_rows, train=False), batch_size=args.batch_size, shuffle=False, **dl_kw)
         if unseen_rows
         else None
     )
@@ -446,9 +457,9 @@ def main() -> int:
     def predict_rows(loader, src_rows: list[dict]) -> list[dict]:
         model.eval()
         out_rows = []
-        with torch.no_grad():
+        with torch.inference_mode(), torch.amp.autocast(device.type, dtype=torch.float16, enabled=use_cuda):
             for feats, _, idxs in loader:
-                logits = model(feats.to(device))
+                logits = model(feats.to(device, non_blocking=use_cuda))
                 probs = torch.sigmoid(logits).cpu().numpy()
                 for i_local, r_idx in enumerate(idxs.tolist()):
                     r = src_rows[r_idx]
@@ -468,16 +479,19 @@ def main() -> int:
     best_ckpt = args.out_dir / "best.pt"
     history = []
 
+    scaler = torch.amp.GradScaler("cuda", enabled=use_cuda)
     for epoch in range(1, args.epochs + 1):
         model.train()
         loss_sum = 0.0
         n_batches = 0
         for feats, targets, _ in train_loader:
-            optimizer.zero_grad()
-            logits = model(feats.to(device))
-            loss = criterion(logits, targets.to(device))
-            loss.backward()
-            optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast(device.type, dtype=torch.float16, enabled=use_cuda):
+                logits = model(feats.to(device, non_blocking=use_cuda))
+                loss = criterion(logits, targets.to(device, non_blocking=use_cuda))
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
             loss_sum += float(loss.item())
             n_batches += 1
 

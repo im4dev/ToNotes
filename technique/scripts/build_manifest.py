@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""Build the unified Phase 1 segment manifest CSV from downloaded public datasets.
+"""Build the unified Phase 1 segment manifest CSV and count summary.
 
-Output schema (per plan section 5 + recording_id for leak-free splits):
-  file,start_s,end_s,techniques,note,string,dynamic,violinist_id,source,license,recording_id
-
-Supported sources under --raw-dir (default: technique/data/raw):
+Supported commercial sources under --raw-dir (default: technique/data/raw):
   - iowa/          (University of Iowa MIS 2012 isolated notes + classic scales)
-  - good_sounds/   (Good-sounds MTG UPF SQLite DB + FLAC/WAV files)
-  - orchidea/      (OrchideaSOL Violin WAVs + optional OrchideaSOL_metadata.csv)
-  - viotech120/    (VioTech120 song folders with status.json, *_cut.wav, annotation_revised.csv)
+  - vsco2_ce/      (VSCO 2 CE Solo Violin)
+  - philharmonia/  (Philharmonia Orchestra Violin)
+  - tinysol/       (TinySOL Violin ordinario)
 
 Usage:
-  python3 technique/scripts/build_manifest.py
-  python3 technique/scripts/build_manifest.py --commercial-only
-  python3 technique/scripts/build_manifest.py --sources iowa orchidea
+  python3 technique/scripts/build_manifest.py --commercial-only --report-md technique/data/counts_report.md
 """
 
 from __future__ import annotations
@@ -24,11 +19,11 @@ import json
 import math
 import os
 import re
-import sqlite3
 import struct
 import subprocess
 import sys
 import wave
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -55,13 +50,12 @@ AUDIO_EXTS = {".wav", ".aif", ".aiff", ".flac", ".mp3"}
 
 
 def load_configs() -> tuple[dict, dict]:
-    techniques_cfg = json.loads((CONFIG_DIR / "techniques.json").read_text())
-    sources_cfg = json.loads((CONFIG_DIR / "sources.json").read_text())["sources"]
+    techniques_cfg = json.loads((CONFIG_DIR / "techniques.json").read_text(encoding="utf-8"))
+    sources_cfg = json.loads((CONFIG_DIR / "sources.json").read_text(encoding="utf-8"))["sources"]
     return techniques_cfg, sources_cfg
 
 
 def read_ieee80(b: bytes) -> float:
-    """Decode 80-bit IEEE 754 extended float (AIFF COMM sample rate)."""
     expon, himant, lomant = struct.unpack(">HII", b)
     sign = -1.0 if (expon & 0x8000) else 1.0
     expon &= 0x7FFF
@@ -75,7 +69,6 @@ def read_ieee80(b: bytes) -> float:
 
 
 def audio_duration_seconds(path: Path) -> float:
-    """Fast stdlib duration reader for WAV and AIFF/AIFC, with ffprobe fallback."""
     suffix = path.suffix.lower()
     if suffix == ".wav":
         try:
@@ -107,16 +100,7 @@ def audio_duration_seconds(path: Path) -> float:
             pass
 
     r = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ],
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
         capture_output=True,
         text=True,
         check=False,
@@ -131,13 +115,8 @@ def audio_duration_seconds(path: Path) -> float:
 
 def canonical_label_str(labels: set[str] | list[str], canonical_order: list[str]) -> str:
     present = set(labels)
-    ordered = [t for t in canonical_order if t in present]
-    return ";".join(ordered)
+    return ";".join([t for t in canonical_order if t in present])
 
-
-# ---------------------------------------------------------------------------
-# Source parsers
-# ---------------------------------------------------------------------------
 
 IOWA_RE = re.compile(
     r"^Violin\.(?P<tech>arco|pizz)\.(?P<dyn>pp|p|mp|mf|f|ff)\.sul(?P<str>[GDAE])\.(?P<note>[A-G](?:b|#)?\d(?:[A-G](?:b|#)?\d)?)",
@@ -149,31 +128,23 @@ def parse_iowa(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict]:
     iowa_dir = raw_dir / "iowa"
     if not iowa_dir.exists():
         return []
-
     mapping = tech_cfg["source_mappings"]["iowa"]
     order = tech_cfg["canonical_techniques"]
     rows = []
-
     for path in sorted(iowa_dir.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in AUDIO_EXTS:
             continue
         m = IOWA_RE.match(path.name)
         if not m:
             continue
-        tech_key = m.group("tech").lower()
-        labels = mapping.get(tech_key, [])
+        labels = mapping.get(m.group("tech").lower(), [])
         if not labels:
             continue
-
-        note_raw = m.group("note")
-        # Distinguish single note (G3) vs chromatic scale range (G3B3 -> G3-B3)
-        note_parts = re.findall(r"[A-G](?:b|#)?\d", note_raw)
-        note = "-".join(note_parts) if note_parts else note_raw
+        note_parts = re.findall(r"[A-G](?:b|#)?\d", m.group("note"))
+        note = "-".join(note_parts) if note_parts else m.group("note")
         dur = audio_duration_seconds(path)
-        rel = path.relative_to(raw_dir).as_posix()
-
         rows.append({
-            "file": rel,
+            "file": path.relative_to(raw_dir).as_posix(),
             "start_s": "0.00",
             "end_s": f"{dur:.2f}",
             "techniques": canonical_label_str(labels, order),
@@ -188,225 +159,6 @@ def parse_iowa(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict]:
     return rows
 
 
-def parse_good_sounds(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict]:
-    gs_dir = raw_dir / "good_sounds"
-    if not gs_dir.exists():
-        return []
-
-    db_candidates = list(gs_dir.rglob("database.sqlite"))
-    if not db_candidates:
-        return []
-    db_path = db_candidates[0]
-    db_root = db_path.parent
-
-    mapping = tech_cfg["source_mappings"]["good_sounds"]
-    order = tech_cfg["canonical_techniques"]
-    rows = []
-
-    con = sqlite3.connect(str(db_path))
-    con.row_factory = sqlite3.Row
-    try:
-        query = """
-            SELECT
-                s.id AS sound_id,
-                s.instrument,
-                s.note,
-                s.octave,
-                s.dynamics,
-                s.klass,
-                s.pack_id,
-                t.id AS take_id,
-                t.filename,
-                t.microphone
-            FROM sounds s
-            JOIN takes t ON t.sound_id = s.id
-            WHERE LOWER(s.instrument) = 'violin'
-        """
-        for rec in con.execute(query):
-            klass = (rec["klass"] or "").strip().lower()
-            labels = mapping.get(klass)
-            if not labels:
-                continue
-            audio_path = db_root / rec["filename"]
-            if not audio_path.exists():
-                continue
-            dur = audio_duration_seconds(audio_path)
-            note = f"{rec['note']}{rec['octave']}" if rec["note"] and rec["octave"] is not None else "unknown"
-            pack_id = rec["pack_id"]
-            violinist = f"gs_pack_{pack_id}" if pack_id is not None else "unknown"
-            rows.append({
-                "file": audio_path.relative_to(raw_dir).as_posix(),
-                "start_s": "0.00",
-                "end_s": f"{dur:.2f}",
-                "techniques": canonical_label_str(labels, order),
-                "note": note,
-                "string": "unknown",
-                "dynamic": (rec["dynamics"] or "unknown").lower(),
-                "violinist_id": violinist,
-                "source": "good_sounds",
-                "license": source_meta["license"],
-                "recording_id": f"good_sounds:sound_{rec['sound_id']}",
-            })
-    finally:
-        con.close()
-    return rows
-
-
-ORCHIDEA_STRING_MAP = {"1c": "E", "2c": "A", "3c": "D", "4c": "G"}
-ORCHIDEA_RE = re.compile(
-    r"^Vn-(?P<tech>[a-zA-Z0-9_]+)-(?P<note>[A-G]#?\d)-(?P<dyn>pp|p|mp|mf|f|ff)-(?P<str>[1-4]c)",
-    re.IGNORECASE,
-)
-
-
-def parse_orchidea(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict]:
-    orch_dir = raw_dir / "orchidea"
-    if not orch_dir.exists():
-        return []
-
-    mapping = tech_cfg["source_mappings"]["orchidea"]
-    order = tech_cfg["canonical_techniques"]
-    rows = []
-
-    for path in sorted(orch_dir.rglob("*.wav")):
-        m = ORCHIDEA_RE.match(path.stem)
-        if not m:
-            continue
-        tech_key = m.group("tech").lower()
-        labels = mapping.get(tech_key)
-        if not labels:
-            continue
-        dur = audio_duration_seconds(path)
-        str_token = m.group("str").lower()
-        rows.append({
-            "file": path.relative_to(raw_dir).as_posix(),
-            "start_s": "0.00",
-            "end_s": f"{dur:.2f}",
-            "techniques": canonical_label_str(labels, order),
-            "note": m.group("note"),
-            "string": ORCHIDEA_STRING_MAP.get(str_token, "unknown"),
-            "dynamic": m.group("dyn").lower(),
-            "violinist_id": "unknown",
-            "source": "orchidea",
-            "license": source_meta["license"],
-            "recording_id": f"orchidea:{path.relative_to(orch_dir).with_suffix('').as_posix()}",
-        })
-    return rows
-
-
-def _pick_col(row: dict, candidates: list[str]) -> str:
-    lower_map = {k.strip().lower(): v for k, v in row.items()}
-    for c in candidates:
-        if c.lower() in lower_map:
-            return (lower_map[c.lower()] or "").strip()
-    return ""
-
-
-def parse_viotech120(
-    raw_dir: Path,
-    tech_cfg: dict,
-    source_meta: dict,
-    window_s: float = 4.0,
-    hop_s: float = 4.0,
-) -> list[dict]:
-    vt_dir = raw_dir / "viotech120"
-    if not vt_dir.exists():
-        return []
-
-    vt_map = tech_cfg["source_mappings"]["viotech120"]
-    tonal_map = vt_map["tonal"]
-    artic_map = vt_map["articulation"]
-    legato_pos = set(vt_map["legato_positive_values"])
-    order = tech_cfg["canonical_techniques"]
-    rows = []
-
-    for song_dir in sorted(p for p in vt_dir.iterdir() if p.is_dir()):
-        status_path = song_dir / "status.json"
-        if status_path.exists():
-            try:
-                if not json.loads(status_path.read_text()).get("completed", True):
-                    continue
-            except Exception:
-                continue
-
-        csv_path = song_dir / "annotation_revised.csv"
-        wavs = sorted(song_dir.glob("*_cut.wav")) or sorted(song_dir.glob("*.wav"))
-        if not csv_path.exists() or not wavs:
-            continue
-        wav_path = wavs[0]
-        dur = audio_duration_seconds(wav_path)
-        if dur <= 0:
-            continue
-
-        # Folder naming convention in VioTech120: <Composer_Work>_<Violinist>
-        parts = song_dir.name.rsplit("_", 1)
-        violinist = parts[1] if len(parts) == 2 else "unknown"
-
-        notes = []
-        with csv_path.open("r", newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                onset_s = _pick_col(r, ["onset", "start", "start_s", "onset_time"])
-                offset_s = _pick_col(r, ["offset", "end", "end_s", "offset_time"])
-                if not onset_s or not offset_s:
-                    continue
-                try:
-                    t0, t1 = float(onset_s), float(offset_s)
-                except ValueError:
-                    continue
-                if t1 <= t0:
-                    continue
-                tonal = _pick_col(r, ["tonalTechnique", "tonal_technique", "tonal"]).lower()
-                artic = _pick_col(r, ["articulation", "artic"]).lower()
-                legato = _pick_col(r, ["legato"]).lower()
-                pitch = _pick_col(r, ["pitch", "note", "midi"])
-
-                note_labels = set()
-                note_labels.update(tonal_map.get(tonal, []))
-                note_labels.update(artic_map.get(artic, []))
-                if legato in legato_pos:
-                    note_labels.add("legato")
-                # Standard bowed note when not plucked and not spiccato/staccato/legato
-                if not note_labels:
-                    note_labels.add("detache")
-
-                notes.append((t0, t1, note_labels, pitch))
-
-        if not notes:
-            continue
-
-        rel = wav_path.relative_to(raw_dir).as_posix()
-        t = 0.0
-        while t < dur:
-            w_end = min(dur, t + window_s)
-            if w_end - t < 1.0:
-                break
-            win_labels: set[str] = set()
-            win_notes: list[str] = []
-            for t0, t1, nlabels, pitch in notes:
-                overlap = min(w_end, t1) - max(t, t0)
-                if overlap >= 0.05:
-                    win_labels.update(nlabels)
-                    if pitch:
-                        win_notes.append(pitch)
-            if win_labels:
-                rows.append({
-                    "file": rel,
-                    "start_s": f"{t:.2f}",
-                    "end_s": f"{w_end:.2f}",
-                    "techniques": canonical_label_str(win_labels, order),
-                    "note": win_notes[0] if len(win_notes) == 1 else "phrase",
-                    "string": "unknown",
-                    "dynamic": "unknown",
-                    "violinist_id": violinist,
-                    "source": "viotech120",
-                    "license": source_meta["license"],
-                    "recording_id": f"viotech120:{song_dir.name}",
-                })
-            t += hop_s
-
-    return rows
-
-
 VSCO2_NOTE_RE = re.compile(r"_([A-G](?:#|b)?\d)_", re.IGNORECASE)
 VSCO2_DYN_RE = re.compile(r"_(pp|p|mp|mf|f|ff|v1|v2|v3)(?:_|\.)", re.IGNORECASE)
 VSCO2_DYN_MAP = {"v1": "p", "v2": "mf", "v3": "f"}
@@ -416,35 +168,27 @@ def parse_vsco2_ce(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dic
     vsco_dir = raw_dir / "vsco2_ce"
     if not vsco_dir.exists():
         return []
-
     mapping = tech_cfg["source_mappings"]["vsco2_ce"]
     order = tech_cfg["canonical_techniques"]
     rows = []
-
     for path in sorted(vsco_dir.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in AUDIO_EXTS:
             continue
-        folder_key = path.parent.name.strip().lower()
-        labels = mapping.get(folder_key)
+        labels = mapping.get(path.parent.name.strip().lower())
         if not labels:
             continue
-
         m_note = VSCO2_NOTE_RE.search(path.name)
-        note = m_note.group(1) if m_note else "unknown"
         m_dyn = VSCO2_DYN_RE.search(path.name)
         dyn_raw = m_dyn.group(1).lower() if m_dyn else "unknown"
-        dyn = VSCO2_DYN_MAP.get(dyn_raw, dyn_raw)
         dur = audio_duration_seconds(path)
-        rel = path.relative_to(raw_dir).as_posix()
-
         rows.append({
-            "file": rel,
+            "file": path.relative_to(raw_dir).as_posix(),
             "start_s": "0.00",
             "end_s": f"{dur:.2f}",
             "techniques": canonical_label_str(labels, order),
-            "note": note,
+            "note": m_note.group(1) if m_note else "unknown",
             "string": "unknown",
-            "dynamic": dyn,
+            "dynamic": VSCO2_DYN_MAP.get(dyn_raw, dyn_raw),
             "violinist_id": "unknown",
             "source": "vsco2_ce",
             "license": source_meta["license"],
@@ -461,15 +205,10 @@ PHIL_DYN_MAP = {
     "forte": "f",
     "fortissimo": "ff",
 }
-# Typical Philharmonia filename: violin_A4_1_forte_arco-normal.mp3 or violin_Gs4_025_piano_pizz-normal.mp3
-PHIL_RE = re.compile(
-    r"^violin_(?P<note>[A-G](?:s|b)?\d)_(?P<len>[^_]+)_(?P<dyn>[^_]+)_(?P<tech>.+)$",
-    re.IGNORECASE,
-)
+PHIL_RE = re.compile(r"^violin_(?P<note>[A-G](?:s|b)?\d)_(?P<len>[^_]+)_(?P<dyn>[^_]+)_(?P<tech>.+)$", re.IGNORECASE)
 
 
 def _normalize_phil_note(raw: str) -> str:
-    # Philharmonia encodes sharps as 's' (e.g. Gs4 -> G#4)
     if len(raw) >= 3 and raw[1].lower() == "s":
         return f"{raw[0].upper()}#{raw[2:]}"
     return raw[0].upper() + raw[1:]
@@ -479,35 +218,29 @@ def parse_philharmonia(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list
     phil_dir = raw_dir / "philharmonia"
     if not phil_dir.exists():
         return []
-
     mapping = tech_cfg["source_mappings"]["philharmonia"]
     order = tech_cfg["canonical_techniques"]
-    matched: list[tuple[Path, list[str], str, str]] = []
-
+    matched = []
     for path in sorted(phil_dir.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in AUDIO_EXTS:
             continue
         m = PHIL_RE.match(path.stem)
         if not m:
             continue
-        tech_key = m.group("tech").strip().lower()
-        labels = mapping.get(tech_key)
+        labels = mapping.get(m.group("tech").strip().lower())
         if not labels:
             continue
         note = _normalize_phil_note(m.group("note"))
-        dyn_raw = m.group("dyn").strip().lower()
-        dyn = PHIL_DYN_MAP.get(dyn_raw, dyn_raw)
+        dyn = PHIL_DYN_MAP.get(m.group("dyn").strip().lower(), m.group("dyn").strip().lower())
         matched.append((path, labels, note, dyn))
 
-    n_workers = min(8, os.cpu_count() or 4)
-    with ThreadPoolExecutor(max_workers=n_workers) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
         durations = list(pool.map(audio_duration_seconds, [p for p, _, _, _ in matched]))
 
     rows = []
     for (path, labels, note, dyn), dur in zip(matched, durations):
-        rel = path.relative_to(raw_dir).as_posix()
         rows.append({
-            "file": rel,
+            "file": path.relative_to(raw_dir).as_posix(),
             "start_s": "0.00",
             "end_s": f"{dur:.2f}",
             "techniques": canonical_label_str(labels, order),
@@ -523,13 +256,13 @@ def parse_philharmonia(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list
 
 
 TINYSOL_STRING_MAP = {"1": "E", "2": "A", "3": "D", "4": "G", "1c": "E", "2c": "A", "3c": "D", "4c": "G"}
+TINYSOL_RE = re.compile(r"^Vn-(?P<tech>[a-zA-Z0-9_]+)-(?P<note>[A-G]#?\d)-(?P<dyn>pp|p|mp|mf|f|ff)-(?P<str>[1-4]c)", re.I)
 
 
 def parse_tinysol(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict]:
     ts_dir = raw_dir / "tinysol"
     if not ts_dir.exists():
         return []
-
     mapping = tech_cfg["source_mappings"]["tinysol"]
     order = tech_cfg["canonical_techniques"]
     rows = []
@@ -541,8 +274,7 @@ def parse_tinysol(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict
                 inst = (rec.get("Instrument (in full)") or rec.get("Instrument") or "").strip().lower()
                 if inst not in ("violin", "vn"):
                     continue
-                rel_in_ts = (rec.get("Path") or "").strip()
-                wav_path = ts_dir / rel_in_ts
+                wav_path = ts_dir / (rec.get("Path") or "").strip()
                 if not wav_path.exists():
                     continue
                 tech_key = (rec.get("Technique (abbr.)") or rec.get("Technique (in full)") or "ord").strip().lower()
@@ -566,9 +298,8 @@ def parse_tinysol(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict
                 })
         return rows
 
-    # Fallback: parse Vn-ord-<note>-<dyn>-<str>-*.wav directly if CSV is absent
     for path in sorted(ts_dir.rglob("*.wav")):
-        m = ORCHIDEA_RE.match(path.stem)
+        m = TINYSOL_RE.match(path.stem)
         if not m:
             continue
         labels = mapping.get(m.group("tech").lower())
@@ -581,7 +312,7 @@ def parse_tinysol(raw_dir: Path, tech_cfg: dict, source_meta: dict) -> list[dict
             "end_s": f"{dur:.2f}",
             "techniques": canonical_label_str(labels, order),
             "note": m.group("note"),
-            "string": ORCHIDEA_STRING_MAP.get(m.group("str").lower(), "unknown"),
+            "string": TINYSOL_STRING_MAP.get(m.group("str").lower(), "unknown"),
             "dynamic": m.group("dyn").lower(),
             "violinist_id": "unknown",
             "source": "tinysol",
@@ -596,9 +327,6 @@ PARSERS = {
     "vsco2_ce": parse_vsco2_ce,
     "philharmonia": parse_philharmonia,
     "tinysol": parse_tinysol,
-    "good_sounds": parse_good_sounds,
-    "orchidea": parse_orchidea,
-    "viotech120": parse_viotech120,
 }
 
 
@@ -610,7 +338,6 @@ def build_manifest(
     tech_cfg, sources_cfg = load_configs()
     selected = sources or list(PARSERS.keys())
     all_rows: list[dict] = []
-
     for src in selected:
         if src not in PARSERS:
             raise ValueError(f"Unknown source: {src}")
@@ -621,8 +348,54 @@ def build_manifest(
         rows = PARSERS[src](raw_dir, tech_cfg, meta)
         print(f"[ingest] {src}: {len(rows)} segments (license={meta['license']})", file=sys.stderr)
         all_rows.extend(rows)
-
     return all_rows
+
+
+def summarize_rows(rows: list[dict], config_path: Path = CONFIG_DIR / "techniques.json") -> tuple[dict, str]:
+    cfg = json.loads(config_path.read_text(encoding="utf-8"))
+    canonical = cfg["canonical_techniques"]
+    min_examples = int(cfg.get("phase1_minimum_examples_per_technique", 50))
+    min_sources = int(cfg.get("phase1_minimum_sources_recommended", 2))
+    sources_present = sorted({r["source"] for r in rows})
+
+    counts: dict[str, Counter] = defaultdict(Counter)
+    durs: dict[str, defaultdict] = defaultdict(lambda: defaultdict(float))
+    total_dur = 0.0
+    for r in rows:
+        dur = max(0.0, float(r["end_s"]) - float(r["start_s"]))
+        total_dur += dur
+        for t in [x.strip() for x in r["techniques"].split(";") if x.strip()]:
+            counts[t][r["source"]] += 1
+            durs[t][r["source"]] += dur
+
+    summary = {"total_segments": len(rows), "total_seconds": round(total_dur, 2), "techniques": {}}
+    lines = [
+        "# Phase 1 Example Count & Source Audit",
+        "",
+        f"- **Total segments:** {len(rows)}",
+        f"- **Total audio duration:** {total_dur:.1f} s ({total_dur / 60:.1f} min)",
+        f"- **Sources present:** {', '.join(sources_present) if sources_present else '(none)'}",
+        f"- **Minimum segments threshold:** {min_examples}",
+        "",
+        "| Technique | " + " | ".join(sources_present) + " | Total | Duration (s) | Status |",
+        "|---|" + "|".join(["---:"] * len(sources_present)) + "|---:|---:|---|",
+    ]
+    for t in canonical:
+        per_src = {s: counts[t][s] for s in sources_present}
+        total_n = sum(per_src.values())
+        total_s = round(sum(durs[t].values()), 1)
+        active = [s for s, n in per_src.items() if n > 0]
+        if total_n < min_examples:
+            status = "defer_to_phase2"
+        elif len(active) < min_sources:
+            status = "phase1_single_source_risk"
+        else:
+            status = "phase1_ready"
+        summary["techniques"][t] = {"total_segments": total_n, "total_seconds": total_s, "per_source": per_src, "status": status}
+        cols = " | ".join(str(per_src[s]) for s in sources_present)
+        lines.append(f"| `{t}` | {cols} | **{total_n}** | {total_s:.1f} | `{status}` |")
+    lines.append("")
+    return summary, "\n".join(lines)
 
 
 def write_manifest(rows: list[dict], out_path: Path) -> None:
@@ -634,16 +407,22 @@ def write_manifest(rows: list[dict], out_path: Path) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Build unified Phase 1 violin technique manifest CSV.")
+    ap = argparse.ArgumentParser(description="Build unified Phase 1 violin technique manifest CSV and count report.")
     ap.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--report-md", type=Path, default=ROOT / "data" / "counts_report.md")
     ap.add_argument("--sources", nargs="*", choices=list(PARSERS.keys()), default=None)
     ap.add_argument("--commercial-only", action="store_true", help="Exclude non-commercial / unverified sources.")
     args = ap.parse_args()
 
     rows = build_manifest(args.raw_dir, sources=args.sources, commercial_only=args.commercial_only)
     write_manifest(rows, args.out)
-    print(f"Wrote {len(rows)} rows to {args.out}")
+    _, md = summarize_rows(rows)
+    if args.report_md:
+        args.report_md.parent.mkdir(parents=True, exist_ok=True)
+        args.report_md.write_text(md, encoding="utf-8")
+    print(f"Wrote {len(rows)} rows to {args.out}\n")
+    print(md)
     return 0
 
 

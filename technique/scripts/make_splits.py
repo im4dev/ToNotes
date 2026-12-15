@@ -198,22 +198,10 @@ def write_splits(rows: list[dict], summary: dict, out_dir: Path) -> None:
     if not rows:
         raise ValueError("No rows to split")
     fieldnames = list(rows[0].keys())
-
-    def dump(path: Path, subset: list[dict]) -> None:
-        with path.open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=fieldnames)
-            w.writeheader()
-            w.writerows(subset)
-
-    dump(out_dir / "splits.csv", rows)
-    for sp in ("train", "val", "test_unseen_source"):
-        sub = [r for r in rows if r["split"] == sp]
-        if sub:
-            dump(out_dir / f"{sp}.csv", sub)
-            (out_dir / f"{sp}_files.txt").write_text(
-                "\n".join(sorted({r["file"] for r in sub})) + "\n", encoding="utf-8"
-            )
-
+    with (out_dir / "splits.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
     (out_dir / "split_metadata.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 

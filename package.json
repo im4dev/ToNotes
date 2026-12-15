@@ -2,15 +2,37 @@
   "name": "tonotes",
   "version": "0.1.0",
   "description": "Detección de notas musicales en tiempo real para cualquier instrumento. Sin dependencias; corre en el navegador y en Node.",
-  "keywords": ["pitch-detection", "yin", "music", "notes", "tuner", "audio", "web-audio"],
+  "keywords": [
+    "pitch-detection",
+    "yin",
+    "music",
+    "notes",
+    "tuner",
+    "audio",
+    "web-audio"
+  ],
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/im4dev/ToNotes.git", "directory": "engine" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/im4dev/ToNotes.git",
+    "directory": "engine"
+  },
   "type": "module",
   "main": "src/index.js",
   "exports": "./src/index.js",
-  "bin": { "tonotes": "bin/tonotes.js" },
-  "files": ["src", "bin"],
-  "engines": { "node": ">=18" },
+  "bin": {
+    "tonotes": "bin/tonotes.js"
+  },
+  "files": [
+    "src",
+    "bin"
+  ],
+  "optionalDependencies": {
+    "onnxruntime-node": "^1.31.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
     "bench": "node bench/fast.js"
