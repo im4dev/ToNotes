@@ -1,19 +1,7 @@
 # ♪ ToNotes
 
-**Plataforma de práctica musical en el navegador.** Tocas una partitura y ToNotes te sigue nota por
+**Plataforma de práctica musical.** Tocas una partitura y ToNotes te sigue nota por
 nota, te dice cuándo continuar y en qué notas fallas. Todo corre en tu equipo: el audio nunca sale de él.
-
-```bash
-git clone https://github.com/im4dev/ToNotes.git
-cd ToNotes
-npm run demo        # → http://localhost:5173
-```
-
-- **Practicar** (`/web/practice.html`): eliges pieza y modo, pulsas *Empezar* y tocas.
-  - **Corrida**: te sigue sin detenerse y cuenta los errores (nota equivocada, saltada).
-  - **Práctica**: si fallas, se detiene, te marca el compás al que volver (el que está ~2 s antes) y espera a
-    que empieces de nuevo desde ahí. Solo avanza cuando pasas bien esa parte.
-- **Detector** (`/web/`): afinador y detector de notas en vivo (copiar el orden de notas, descargar el audio).
 
 > Una nota a la vez (melodía). Se sigue tu ritmo y se evalúa la altura de cada nota; el ritmo todavía no.
 
@@ -28,7 +16,6 @@ practice/  Partituras y seguimiento (lógica pura, sin interfaz, no depende del 
            follower.js  seguidor: corrida / práctica
            align.js     alineación offline de una pasada completa
            tools/       comparar.js: evalúa una grabación o secuencia contra una pieza
-web/       Páginas: detector (index.html) y práctica (practice.html); mic.js compartido
 ```
 
 El motor y el seguidor se comunican solo con eventos `{ midi, time, duration }`: el seguidor no sabe de

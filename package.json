@@ -9,7 +9,6 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "test": "node --test \"engine/test/**/*.test.js\" \"practice/test/**/*.test.js\"",
-    "demo": "node web/serve.js",
     "engine:branch": "git subtree split --prefix=engine -b engine"
   }
 }

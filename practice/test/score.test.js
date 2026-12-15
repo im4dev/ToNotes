@@ -65,3 +65,36 @@ test('todas las piezas de la biblioteca son válidas', () => {
   assert.equal(playable(himno).length, 62);
   assert.equal(playable(LIBRARY.find((s) => s.id === 'twinkle')).length, 42);
 });
+
+test('cabeceras didácticas, ligaduras y marcas de violín', () => {
+  const s = parseScore(`
+    título: Estudio prueba
+    sección: escala-sol
+    nivel: 3
+    enfoque: Velocidad
+    rango_tempo: 70-120
+    arco: Legato
+    objetivo: Practicar ligaduras y 4º dedo.
+    consejo: Mantén la mano relajada.
+    consejo: Usa poco arco.
+    tonalidad: Sol mayor
+    compás: 4/4
+    tempo: 80
+    (Sol3:0.5[dn,mf] La3:0.5) Re4[up,f4,sG] Fa#4[.] Sol4[>] |
+  `);
+  assert.equal(s.section, 'escala-sol');
+  assert.equal(s.level, 3);
+  assert.equal(s.focus, 'Velocidad');
+  assert.deepEqual(s.tempoRange, [70, 120]);
+  assert.equal(s.tips.length, 2);
+  assert.equal(s.notes[0].slurStart, true);
+  assert.equal(s.notes[0].bow, 'down');
+  assert.equal(s.notes[0].dynamic, 'mf');
+  assert.equal(s.notes[1].slurEnd, true);
+  assert.equal(s.notes[2].finger, 4);
+  assert.equal(s.notes[2].string, 'G');
+  assert.equal(s.notes[3].articulation, 'staccato');
+  assert.equal(s.notes[3].step, 'F');
+  assert.equal(s.notes[3].accidental, '#');
+  assert.equal(s.notes[4].articulation, 'accent');
+});
