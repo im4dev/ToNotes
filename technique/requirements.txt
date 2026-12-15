@@ -1,0 +1,10 @@
+# Training & ONNX export dependencies (for Google Colab / rented GPU).
+# Data download, manifest building, counting, splitting, ffmpeg audio prep,
+# and evaluation run with Python 3 stdlib + ffmpeg (no pip packages required).
+
+numpy>=1.26
+torch>=2.3
+transformers>=4.44
+onnx>=1.16
+onnxscript>=0.2
+onnxruntime>=1.18

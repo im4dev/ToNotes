@@ -1,0 +1,235 @@
+{
+  "manifest": "/home/imdev/Documents/GitHub/ToNotes/technique/data/manifest.csv",
+  "total_segments": 1752,
+  "total_seconds": 4467.01,
+  "sources": {
+    "iowa": {
+      "recordings": 182
+    },
+    "philharmonia": {
+      "recordings": 1152
+    },
+    "tinysol": {
+      "recordings": 284
+    },
+    "vsco2_ce": {
+      "recordings": 134
+    }
+  },
+  "thresholds": {
+    "min_examples_per_technique": 50,
+    "min_sources_recommended": 2
+  },
+  "techniques": {
+    "detache": {
+      "total_segments": 1339,
+      "total_seconds": 3986.12,
+      "active_sources": [
+        "iowa",
+        "philharmonia",
+        "tinysol",
+        "vsco2_ce"
+      ],
+      "per_source_segments": {
+        "iowa": 90,
+        "philharmonia": 935,
+        "tinysol": 284,
+        "vsco2_ce": 30
+      },
+      "per_source_seconds": {
+        "iowa": 219.8,
+        "philharmonia": 1145.22,
+        "tinysol": 2199.59,
+        "vsco2_ce": 421.51
+      },
+      "strings": {
+        "A": 23,
+        "D": 22,
+        "E": 25,
+        "G": 20,
+        "unknown": 1249
+      },
+      "dynamics": {
+        "ff": 367,
+        "f": 213,
+        "p": 135,
+        "mf": 270,
+        "mp": 115,
+        "pp": 232,
+        "crescendo": 3,
+        "decrescendo": 4
+      },
+      "status": "phase1_ready"
+    },
+    "pizzicato": {
+      "total_segments": 197,
+      "total_seconds": 224.08,
+      "active_sources": [
+        "iowa",
+        "philharmonia",
+        "vsco2_ce"
+      ],
+      "per_source_segments": {
+        "iowa": 92,
+        "philharmonia": 61,
+        "tinysol": 0,
+        "vsco2_ce": 44
+      },
+      "per_source_seconds": {
+        "iowa": 92.49,
+        "philharmonia": 53.83,
+        "tinysol": 0.0,
+        "vsco2_ce": 77.76
+      },
+      "strings": {
+        "A": 22,
+        "D": 23,
+        "E": 25,
+        "G": 22,
+        "unknown": 105
+      },
+      "dynamics": {
+        "ff": 94,
+        "f": 45,
+        "p": 40,
+        "mf": 15,
+        "mp": 3
+      },
+      "status": "phase1_ready"
+    },
+    "harmonics": {
+      "total_segments": 55,
+      "total_seconds": 87.71,
+      "active_sources": [
+        "philharmonia"
+      ],
+      "per_source_segments": {
+        "iowa": 0,
+        "philharmonia": 55,
+        "tinysol": 0,
+        "vsco2_ce": 0
+      },
+      "per_source_seconds": {
+        "iowa": 0.0,
+        "philharmonia": 87.71,
+        "tinysol": 0.0,
+        "vsco2_ce": 0.0
+      },
+      "strings": {
+        "unknown": 55
+      },
+      "dynamics": {
+        "mf": 44,
+        "p": 10,
+        "f": 1
+      },
+      "status": "phase1_single_source_risk"
+    },
+    "spiccato": {
+      "total_segments": 96,
+      "total_seconds": 108.12,
+      "active_sources": [
+        "philharmonia",
+        "vsco2_ce"
+      ],
+      "per_source_segments": {
+        "iowa": 0,
+        "philharmonia": 36,
+        "tinysol": 0,
+        "vsco2_ce": 60
+      },
+      "per_source_seconds": {
+        "iowa": 0.0,
+        "philharmonia": 31.98,
+        "tinysol": 0.0,
+        "vsco2_ce": 76.14
+      },
+      "strings": {
+        "unknown": 96
+      },
+      "dynamics": {
+        "p": 30,
+        "mf": 42,
+        "f": 24
+      },
+      "status": "phase1_ready"
+    },
+    "staccato": {
+      "total_segments": 28,
+      "total_seconds": 24.89,
+      "active_sources": [
+        "philharmonia"
+      ],
+      "per_source_segments": {
+        "iowa": 0,
+        "philharmonia": 28,
+        "tinysol": 0,
+        "vsco2_ce": 0
+      },
+      "per_source_seconds": {
+        "iowa": 0.0,
+        "philharmonia": 24.89,
+        "tinysol": 0.0,
+        "vsco2_ce": 0.0
+      },
+      "strings": {
+        "unknown": 28
+      },
+      "dynamics": {
+        "f": 27,
+        "mf": 1
+      },
+      "status": "defer_to_phase2"
+    },
+    "legato": {
+      "total_segments": 37,
+      "total_seconds": 36.09,
+      "active_sources": [
+        "philharmonia"
+      ],
+      "per_source_segments": {
+        "iowa": 0,
+        "philharmonia": 37,
+        "tinysol": 0,
+        "vsco2_ce": 0
+      },
+      "per_source_seconds": {
+        "iowa": 0.0,
+        "philharmonia": 36.09,
+        "tinysol": 0.0,
+        "vsco2_ce": 0.0
+      },
+      "strings": {
+        "unknown": 37
+      },
+      "dynamics": {
+        "mp": 15,
+        "mf": 22
+      },
+      "status": "defer_to_phase2"
+    }
+  },
+  "label_combinations": {
+    "detache": 1339,
+    "pizzicato": 197,
+    "spiccato": 96,
+    "harmonics": 55,
+    "legato": 37,
+    "staccato": 28
+  },
+  "recommendation": {
+    "phase1_candidates": [
+      "detache",
+      "pizzicato",
+      "harmonics",
+      "spiccato"
+    ],
+    "single_source_warnings": [
+      "harmonics"
+    ],
+    "defer_to_phase2": [
+      "staccato",
+      "legato"
+    ]
+  }
+}

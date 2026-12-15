@@ -1,0 +1,51 @@
+{
+  "seed": 42,
+  "val_ratio": 0.2,
+  "unseen_source": "vsco2_ce",
+  "leakage_check": "passed",
+  "splits": {
+    "test_unseen_source": {
+      "segments": 134,
+      "sources": {
+        "vsco2_ce": 134
+      },
+      "techniques": {
+        "detache": 30,
+        "pizzicato": 44,
+        "spiccato": 60
+      }
+    },
+    "train": {
+      "segments": 1294,
+      "sources": {
+        "iowa": 142,
+        "philharmonia": 926,
+        "tinysol": 226
+      },
+      "techniques": {
+        "detache": 1047,
+        "pizzicato": 122,
+        "spiccato": 29,
+        "legato": 30,
+        "staccato": 22,
+        "harmonics": 44
+      }
+    },
+    "val": {
+      "segments": 324,
+      "sources": {
+        "iowa": 40,
+        "philharmonia": 226,
+        "tinysol": 58
+      },
+      "techniques": {
+        "detache": 262,
+        "pizzicato": 31,
+        "staccato": 6,
+        "spiccato": 7,
+        "harmonics": 11,
+        "legato": 7
+      }
+    }
+  }
+}

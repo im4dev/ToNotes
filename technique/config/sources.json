@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "iowa": {
+      "name": "University of Iowa Musical Instrument Samples (MIS)",
+      "license": "no_restrictions",
+      "commercial_ok": true,
+      "urls": [
+        "https://theremin.music.uiowa.edu/MISviolin.html",
+        "https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISviolin2012.html"
+      ],
+      "access": "direct_http",
+      "notes": "Unrestricted use per official website. Includes 2012/2014 isolated notes (arco/pizz ff, 4 strings) and classic chromatic scales (arco/pizz pp/mf/ff)."
+    },
+    "vsco2_ce": {
+      "name": "Versilian Studios Chamber Orchestra 2 Community Edition (Solo Violin)",
+      "license": "cc0_1_0",
+      "commercial_ok": true,
+      "urls": [
+        "https://github.com/sgossner/VSCO-2-CE"
+      ],
+      "access": "direct_http",
+      "notes": "CC0 1.0 Public Domain. Solo Violin includes Arco Vib (detache), Pizz (pizzicato), and spic (spiccato) with multiple dynamics and round-robins."
+    },
+    "philharmonia": {
+      "name": "Philharmonia Orchestra Sound Samples (Violin)",
+      "license": "philharmonia_commercial_no_raw_resale",
+      "commercial_ok": true,
+      "urls": [
+        "https://philharmonia.co.uk/resources/sound-samples/",
+        "https://philharmonia-assets.s3-eu-west-1.amazonaws.com/uploads/2020/02/12112005/Strings.zip"
+      ],
+      "access": "direct_http",
+      "notes": "Free to use in commercial works; raw samples must not be sold or redistributed as-is (or as a sampler instrument). Covers arco-normal, pizz-normal, spiccato, staccato, harmonics, etc."
+    },
+    "tinysol": {
+      "name": "TinySOL (IRCAM — Violin ordinario)",
+      "license": "cc_by_4_0",
+      "commercial_ok": true,
+      "urls": [
+        "https://doi.org/10.5281/zenodo.3685367",
+        "https://huggingface.co/datasets/dronefreak/TinySOL"
+      ],
+      "access": "direct_http",
+      "notes": "CC BY 4.0 (commercial use permitted with attribution). Violin ordinario (detache) across pitches, dynamics, and strings; complements Iowa/Philharmonia/VSCO2."
+    },
+    "good_sounds": {
+      "name": "Good-sounds (MTG / UPF)",
+      "license": "cc_by_nc_4_0",
+      "commercial_ok": false,
+      "urls": [
+        "https://doi.org/10.5281/zenodo.820937"
+      ],
+      "access": "zenodo_direct",
+      "notes": "Zenodo lists CC BY-NC 4.0; secondary repo lists CC BY 4.0. Excluded from commercial builds unless authors confirm in writing."
+    },
+    "orchidea": {
+      "name": "OrchideaSOL (IRCAM)",
+      "license": "ircam_forum_nc",
+      "commercial_ok": false,
+      "urls": [
+        "https://doi.org/10.5281/zenodo.3686252",
+        "https://forum.ircam.fr/"
+      ],
+      "access": "registration_required",
+      "notes": "Audio requires IRCAM Forum registration and is non-commercial. Replaced in commercial builds by Philharmonia + VSCO2 CE + TinySOL."
+    },
+    "viotech120": {
+      "name": "VioTech120 (ISMIR 2026)",
+      "license": "unverified",
+      "commercial_ok": false,
+      "urls": [
+        "https://tklovln.github.io/VioTech/",
+        "https://github.com/tklovln/VioTech"
+      ],
+      "access": "manual_verification_required",
+      "notes": "Code is Apache 2.0, but audio provenance appears to be third-party concert recordings. Excluded from commercial builds."
+    }
+  }
+}

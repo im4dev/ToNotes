@@ -1,0 +1,17 @@
+node_modules/
+.claude/
+*.tmp.*
+.DS_Store
+
+# Benchmark audio data
+bench/data/
+
+# Technique model data, virtualenvs, checkpoints and runs
+technique/data/raw/
+technique/data/processed/
+technique/data/splits/*.tmp
+technique/runs/
+technique/.venv/
+__pycache__/
+*.pyc
+*.egg-info/

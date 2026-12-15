@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "canonical_techniques": [
+    "detache",
+    "pizzicato",
+    "harmonics",
+    "spiccato",
+    "staccato",
+    "legato"
+  ],
+  "phase1_ml_techniques": [
+    "detache",
+    "pizzicato",
+    "harmonics",
+    "spiccato"
+  ],
+  "phase1_engine_rule_techniques": [
+    "legato"
+  ],
+  "phase2_deferred_techniques": [
+    "staccato",
+    "legato"
+  ],
+  "phase1_minimum_examples_per_technique": 50,
+  "phase1_minimum_sources_recommended": 2,
+  "source_mappings": {
+    "iowa": {
+      "arco": ["detache"],
+      "pizz": ["pizzicato"]
+    },
+    "vsco2_ce": {
+      "arco vib": ["detache"],
+      "arcovib": ["detache"],
+      "pizz": ["pizzicato"],
+      "spic": ["spiccato"]
+    },
+    "philharmonia": {
+      "arco-normal": ["detache"],
+      "arco-detache": ["detache"],
+      "non-vibrato": ["detache"],
+      "molto-vibrato": ["detache"],
+      "pizz-normal": ["pizzicato"],
+      "snap-pizz": ["pizzicato"],
+      "natural-harmonic": ["harmonics"],
+      "artificial-harmonic": ["harmonics"],
+      "arco-spiccato": ["spiccato"],
+      "arco-staccato": ["staccato"],
+      "arco-legato": ["legato"]
+    },
+    "tinysol": {
+      "ord": ["detache"],
+      "ordinario": ["detache"]
+    },
+    "good_sounds": {
+      "good-sound": ["detache"],
+      "bad-attack": ["detache"],
+      "bad-pitch": ["detache"],
+      "bad-stability": ["detache"],
+      "bad-richness": ["detache"],
+      "bad-dynamics": ["detache"],
+      "sul-tasto": ["detache"],
+      "sul-ponticello": ["detache"]
+    },
+    "orchidea": {
+      "ord": ["detache"],
+      "pizz_lv": ["pizzicato"],
+      "pizz_sec": ["pizzicato"],
+      "pizz_bartok": ["pizzicato"],
+      "art_harm": ["harmonics"],
+      "nat_harm": ["harmonics"],
+      "harm_fng": ["harmonics"],
+      "spicc": ["spiccato"],
+      "stacc": ["staccato"]
+    },
+    "viotech120": {
+      "tonal": {
+        "none": [],
+        "openstring": [],
+        "pizzicato": ["pizzicato"],
+        "harmonics": ["harmonics"]
+      },
+      "articulation": {
+        "none": [],
+        "release": [],
+        "spiccato": ["spiccato"],
+        "staccato": ["staccato"]
+      },
+      "legato_positive_values": ["1", "true", "sustained", "legato"]
+    }
+  }
+}
